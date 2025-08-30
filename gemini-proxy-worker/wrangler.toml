@@ -1,3 +1,0 @@
-name = "gemini-proxy-worker"
-main = "src/index.ts"
-compatibility_date = "2025-08-30"

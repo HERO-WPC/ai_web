@@ -1,3 +1,6 @@
+
+import type { PagesFunction } from "@cloudflare/workers-types";
+
 export interface Env {
   GEMINI_API_KEY?: string;
 }
@@ -135,16 +138,12 @@ const JS_CONTENT = `document.getElementById('submitPrompt').addEventListener('cl
             if (data.candidates && data.candidates.length > 0) {
                 responseDiv.textContent = data.candidates[0].content.parts[0].text;
             } else if (data.error) {
-                errorDiv.textContent = 
-`Gemini API Error: ${data.error.message}
-`;
+                errorDiv.textContent = `Gemini API Error: ${data.error.message}`;
             } else {
                 responseDiv.textContent = 'No response from Gemini.';
             }
         } else {
-            errorDiv.textContent = 
-`Error: ${data.message || response.statusText}
-`;
+            errorDiv.textContent = `Error: ${data.message || response.statusText}`;
         }
     } catch (error) {
         console.error('Fetch error:', error);
@@ -152,52 +151,52 @@ const JS_CONTENT = `document.getElementById('submitPrompt').addEventListener('cl
     }
 });`;
 
-export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
+export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
+  const url = new URL(request.url);
 
-    if (url.pathname === '/') {
-      return new Response(HTML_CONTENT, {
-        headers: { 'Content-Type': 'text/html;charset=UTF-8' },
-      });
-    }
+  // Handle API requests
+  if (url.pathname === '/api/gemini' && request.method === 'POST') {
+    try {
+      const { apiKey, prompt } = await request.json();
 
-    if (url.pathname === '/script.js') {
-      return new Response(JS_CONTENT, {
-        headers: { 'Content-Type': 'application/javascript;charset=UTF-8' },
-      });
-    }
-
-    if (url.pathname === '/api/gemini' && request.method === 'POST') {
-      try {
-        const { apiKey, prompt } = await request.json();
-
-        if (!apiKey || !prompt) {
-          return new Response('Missing apiKey or prompt', { status: 400 });
-        }
-
-        const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`;
-
-        const geminiResponse = await fetch(geminiApiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-          }),
-        });
-
-        const geminiData = await geminiResponse.json();
-        return new Response(JSON.stringify(geminiData), {
-          headers: { 'Content-Type': 'application/json' },
-        });
-      } catch (error) {
-        console.error('Error:', error);
-        return new Response('Internal Server Error', { status: 500 });
+      if (!apiKey || !prompt) {
+        return new Response('Missing apiKey or prompt', { status: 400 });
       }
-    }
 
-    return new Response('Not Found', { status: 404 });
-  },
+      const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`;
+
+      const geminiResponse = await fetch(geminiApiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+        }),
+      });
+
+      const geminiData = await geminiResponse.json();
+      return new Response(JSON.stringify(geminiData), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (error) {
+      console.error('Error:', error);
+      return new Response('Internal Server Error', { status: 500 });
+    }
+  }
+
+  // Serve static files
+  if (url.pathname === '/') {
+    return new Response(HTML_CONTENT, {
+      headers: { 'Content-Type': 'text/html;charset=UTF-8' },
+    });
+  }
+
+  if (url.pathname === '/script.js') {
+    return new Response(JS_CONTENT, {
+      headers: { 'Content-Type': 'application/javascript;charset=UTF-8' },
+    });
+  }
+
+  return new Response('Not Found', { status: 404 });
 };
